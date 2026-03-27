@@ -123,6 +123,12 @@ function buildVolumeMounts(
     '.claude',
   );
   fs.mkdirSync(groupSessionsDir, { recursive: true });
+  // Ensure writable by container user (may run with different uid)
+  fs.chmodSync(groupSessionsDir, 0o777);
+  const sessionsParent = path.join(DATA_DIR, 'sessions', group.folder);
+  if (fs.existsSync(sessionsParent)) {
+    fs.chmodSync(sessionsParent, 0o777);
+  }
   const settingsFile = path.join(groupSessionsDir, 'settings.json');
   if (!fs.existsSync(settingsFile)) {
     fs.writeFileSync(
@@ -225,6 +231,7 @@ function buildVolumeMounts(
 function buildContainerArgs(
   mounts: VolumeMount[],
   containerName: string,
+  isMain: boolean,
 ): string[] {
   const args: string[] = ['run', '-i', '--rm', '--name', containerName];
 
@@ -264,6 +271,19 @@ function buildContainerArgs(
   const integrationKeys = readEnvFile(['TODOIST_API_KEY']);
   for (const [key, value] of Object.entries(integrationKeys)) {
     args.push('-e', `${key}=${value}`);
+  }
+
+  // Pass opencode server URL to main channel for agent spawning
+  if (isMain) {
+    args.push(
+      '-e',
+      `OPENCODE_SERVER_URL=http://${CONTAINER_HOST_GATEWAY}:4096`,
+    );
+    // Pass host paths for opencode --dir usage
+    const hostPaths = readEnvFile(['MD_CRM_DIR']);
+    for (const [key, value] of Object.entries(hostPaths)) {
+      args.push('-e', `${key}=${value}`);
+    }
   }
 
   // Runtime-specific args for host gateway resolution
@@ -306,7 +326,7 @@ export async function runContainerAgent(
   const mounts = buildVolumeMounts(group, input.isMain);
   const safeName = group.folder.replace(/[^a-zA-Z0-9-]/g, '-');
   const containerName = `nanoclaw-${safeName}-${Date.now()}`;
-  const containerArgs = buildContainerArgs(mounts, containerName);
+  const containerArgs = buildContainerArgs(mounts, containerName, input.isMain);
 
   logger.debug(
     {

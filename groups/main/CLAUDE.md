@@ -244,3 +244,30 @@ When scheduling tasks for other groups, use the `target_group_jid` parameter wit
 - `schedule_task(prompt: "...", schedule_type: "cron", schedule_value: "0 9 * * 1", target_group_jid: "120363336345536173@g.us")`
 
 The task will run in that group's context with access to their files and memory.
+
+---
+
+## OpenCode Agent Spawning
+
+You can spawn coding agents using the opencode CLI to work on tasks with custom prompts:
+
+```bash
+opencode run --attach "$OPENCODE_SERVER_URL" --dir "$MD_CRM_DIR" "Explain async/await in JavaScript"
+```
+
+The `--attach` flag connects to the host's running opencode web server. The `--dir` must be a **host path** (the server runs on the host, not in the container).
+
+### Available Host Paths
+
+- `MD_CRM_DIR` - Personal CRM vault
+
+### Use Cases
+
+- Research coding questions without polluting the current session
+- Spawn parallel agents for independent tasks
+- Test code patterns or get explanations
+
+### Options
+
+- `--session <id>` - Continue an existing session
+- `--fork` - Fork from current session instead of continuing
